@@ -3,7 +3,7 @@ info:
   title: Recruit Candidates API
   version: 1.0.0
   description: |
-    Create, view, update, delete and filter candidates, and manage their work experience and education. The search API is not covered yet.
+    Create, view, update, delete and filter candidates, and manage their work experience and education.
 servers:
   - url: http://localhost:8080/recruitcrm/v1
     description: Local
@@ -448,6 +448,63 @@ paths:
                 $ref: '#/components/schemas/EducationWriteResults'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /candidates/search:
+    get:
+      tags: [Candidates]
+      operationId: searchCandidates
+      summary: Free-text search across candidate fields
+      description: |
+        Finds candidates where every term of `word` appears in at least one searched field:
+        first_name, last_name, email, mobile_no, current_title, current_company, summary, or a skill name.
+        Matching is case-insensitive and may be anywhere in a field. Sorted by modified_time DESC, then id DESC.
+        No search index in this version.
+      parameters:
+        - name: word
+          in: query
+          required: true
+          description: The text to search for; split on spaces into terms that must all match
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+          example: priya java
+        - name: filters
+          in: query
+          required: false
+          description: Optional filter, in the same format as the list API; combined with the search using AND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Filters'
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: A page of matching candidates
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateListResponse'
+        '204':
+          description: Nothing matches. No response body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '500':
           $ref: '#/components/responses/InternalError'
 

@@ -138,3 +138,10 @@ Each entry gives the context, the decision, the alternatives considered and the 
 - **Why:** A fixed list keeps skills canonical: no "js" next to "javascript", no typos, and a filter on a skill finds every candidate who has it. Skills are shared reference data with nothing private, so a numeric id exposes nothing.
 - **Tradeoff:** A candidate can't list a skill that isn't in the system yet; adding one needs a migration (or, later, an admin API). Clients must look ids up before writing.
 
+### DD-25 Search without an index, for now
+- **Decision:** Free-text search uses `LIKE '%term%'` on each searched column (name, email, mobile, current title, current company, summary), plus skill names matched through the skills cache and the mapping table. No search index is created. It is a separate endpoint, `GET /candidates/search`, and can be combined with filters.
+- **Alternatives:** An InnoDB `FULLTEXT` index now; a search engine now.
+- **Why:** It is the simplest thing that meets the requirement, it matches text anywhere in a field (which `FULLTEXT` can't do), and it adds no write cost. The effort is better spent on a real search engine later than on tuning MySQL full-text search.
+- **Tradeoff:** Every search reads every candidate that passes the filter, so the cost grows with the table. There is no relevance ranking and no typo tolerance.
+- **Future:** First a `FULLTEXT` index, which makes word and prefix searches indexed inside MySQL. Then a search-optimised engine such as Elasticsearch (built on Lucene), fed from MySQL, for ranking, typo tolerance and search across any field (see [scaling.md](scaling.md)).
+

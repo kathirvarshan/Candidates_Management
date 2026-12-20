@@ -1,13 +1,45 @@
 # AI Usage
 
-## Where and how AI was used
+## How I used AI in this project
 
-| Phase | How AI was used |
-|---|---|
-| Design review | I wrote v1 of the table and API design myself, then reviewed it table by table with an AI assistant (Claude Code) in a back-and-forth discussion. |
-| Implementation | _TBD_ |
-| Testing | _TBD_ |
-| Documentation | _TBD_ |
+The steps I did myself come first: understanding the requirement and writing the first design. AI came in as a reviewer of my design, then as the implementer of a plan I had approved, and finally as a second reviewer of the code.
+
+```mermaid
+flowchart TD
+    A[1. Understand the requirement and analyse competitors] --> B["2. Design V1: API flow, DB design and query access pattern"]
+    B --> C[3. Discuss V1 with AI in plan mode]
+    C --> D[4. Generate V2 from the discussion]
+    D --> E[5. Discuss V2 with AI in a new session]
+    E --> F[6. Generate V3]
+    F --> G[7. Design the LLD]
+    G --> H[8. Review the LLD with AI]
+    H --> I[9. Generate the complete implementation plan]
+    I --> J[10. Write the implementation from the plan]
+    J --> K[11. API and UI testing]
+    K --> L[12. Code review, manually and by a new AI agent in parallel]
+    L --> M[13. Final submission]
+```
+
+| # | Step | Who | AI tool and model | Status |
+|---|---|---|---|---|
+| 1 | Understand the requirement; analyse competitors (LinkedIn, Naukri, Zoho Recruit) | Me | — | Done |
+| 2 | Design V1: the API flow, the DB design and the query access pattern, with tradeoffs | Me | — | Done |
+| 3 | Discuss V1 with AI, table by table and API by API, in plan mode so no code is written | Me + AI | Claude Code, Fable 5.2 | Done |
+| 4 | Generate V2 of the design from that discussion (the docs in this repository) | AI, decisions by me | Claude Code, Fable 5.2 | Done |
+| 5 | Discuss V2 with AI in a new session, so the review isn't anchored on the first discussion | Me + AI | Claude Code | Planned |
+| 6 | Generate V3 | AI, decisions by me | Claude Code | Planned |
+| 7 | Design the low-level design (LLD): classes, layers, request flow | Me | — | Planned |
+| 8 | Review the LLD with AI | Me + AI | Claude Code, Fable 5.2 | Planned |
+| 9 | Generate the complete implementation plan from the finished design | AI, approved by me | Claude Code | Planned |
+| 10 | Write the implementation from the plan | AI, reviewed by me | Claude Code, Opus 5.5 | Planned |
+| 11 | API testing and UI testing | Me + AI | Playwright | Planned |
+| 12 | Code review, manually and by a new AI agent in parallel. The agent has not seen the implementation session | Me + AI | Claude Code | Planned |
+| 13 | Final submission | Me | — | Planned |
+
+**Why this order**
+- **Design before AI.** V1 was mine, so the AI reviewed a design instead of producing one, and every change from V1 has a recorded reason (see the tables below).
+- **A stronger model for design review, a faster one for implementation.** Design mistakes are the expensive ones, so the reviews use the most capable model. Implementation follows an approved plan, which needs less judgement.
+- **New sessions for second reviews.** A fresh session, or a new agent, doesn't inherit the earlier discussion's assumptions, so it catches what the first one accepted too easily.
 
 ## How AI output was validated
 
@@ -37,6 +69,7 @@
 | Period format | Date strings such as `2021-06-01` or `2021-06` | `{month, year}` objects | Month precision is how people state it |
 | Entry status | Optional; derived from the end period when omitted | Always sent by the client | Explicit input, cross-validated |
 | Skills in requests | Accept either a skill id or a name, creating new skills from names | Ids only, from a fixed system list, with a `GET /skills` API | Keeps skills canonical |
+| Search | An InnoDB `FULLTEXT` index now | `LIKE` with no index now; `FULLTEXT` and then a search engine as the scaling path | Simplest way to meet the requirement; invest in a real search engine later |
 | Create and page limits | 100 per create; `per_page` up to 200 | 5 per create; `per_page` up to 50 | Start small and raise after load testing |
 | Skill limit | 50 per candidate | 15, raised after a scalability check | Start small and measure |
 

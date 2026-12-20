@@ -2,7 +2,7 @@
 
 **Database:** MySQL 5.7.30, InnoDB, `utf8mb4` / `utf8mb4_unicode_ci`.
 
-> **Status:** all five tables are agreed. The search (FULLTEXT) index is decided later, with the search API.
+> **Status:** all five tables are agreed.
 > Decisions and tradeoffs: [design-decisions.md](../design-decisions.md).
 
 ## Table diagram
@@ -128,7 +128,7 @@ erDiagram
 - Agreed: `PRIMARY KEY (id)`, `UNIQUE (uuid)`, `UNIQUE (email)`.
 - No index backs the default sort (`modified_time DESC, id DESC`) in the current version. `INDEX (modified_time, id)` is the future step, together with keyset pagination.
 - No composite filter indexes in the current version. They will be created from the observed access pattern (slow query log, EXPLAIN), not guessed up front. The skills filter is the exception: its pattern is known, so `candidate_skills` has its index from the start.
-- The `FULLTEXT` index for free-text search is decided later, with the search API.
+- No index backs free-text search in the current version; it uses `LIKE` on each searched column. A `FULLTEXT` index, and later a search engine, are the scaling path.
 
 ## skills
 
@@ -330,6 +330,34 @@ The server does no CTC currency or duration conversion: CTC conditions compare s
 - The remaining conditions are checked on those rows. City, experience and CTC have no index in the current version; filter indexes will follow the observed access pattern.
 - There is no sort index in the current version, so MySQL sorts every matching row to find the top 21. With no filters, that means scanning and sorting the whole table. The future `INDEX (modified_time, id)` would return rows already in order and stop after 21.
 - `OR` across different fields limits index use, and inside an `OR` the skills subquery runs once per candidate row.
+
+### Sample: search query
+
+**Request:** `GET /recruitcrm/v1/candidates/search?word=priya%20java&page=1&per_page=20`
+
+**Before SQL (in the app)**
+- Split `word` into terms: `priya`, `java`. Escape `%`, `_` and `\` in each term and wrap it as `%term%`.
+- For each term, find the system skills whose name contains it, from the skills cache: `java` → ids 7 (`java`) and 31 (`javascript`); `priya` → none. No DB call.
+
+**Generated SQL:** one bracketed group per term, joined with `AND`. Inside a group, the fields are joined with `OR`.
+
+```sql
+SELECT c.* FROM candidates c
+WHERE (   c.first_name LIKE ? OR c.last_name LIKE ? OR c.email LIKE ? OR c.mobile_no LIKE ?
+       OR c.current_title LIKE ? OR c.current_company LIKE ? OR c.summary LIKE ? )      -- '%priya%'
+  AND (   c.first_name LIKE ? OR c.last_name LIKE ? OR c.email LIKE ? OR c.mobile_no LIKE ?
+       OR c.current_title LIKE ? OR c.current_company LIKE ? OR c.summary LIKE ?        -- '%java%'
+       OR c.id IN (SELECT cs.candidate_id FROM candidate_skills cs WHERE cs.skill_id IN (?, ?)) )  -- 7, 31
+  -- AND <filter conditions>, when `filters` is sent
+ORDER BY c.modified_time DESC, c.id DESC
+LIMIT ? OFFSET ?                                                                         -- 21, 0
+```
+
+**How MySQL runs it**
+- A pattern that starts with `%` can't use a B-tree index, so MySQL reads every candidate row and tests the patterns on each one. The cost grows with the number of candidates.
+- When `filters` is sent and one of its conditions can use an index, MySQL narrows the rows with that first and tests the patterns on what is left.
+- The skills part is a subquery inside an `OR`, so it runs as an index lookup per candidate row rather than as a semijoin.
+- This is accepted for the current version. The scaling path is a `FULLTEXT` index and then a search engine (see [scaling.md](../scaling.md)).
 
 ## work_experience
 

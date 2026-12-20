@@ -1,6 +1,6 @@
 # Candidates Module: API
 
-> **Status:** agreed for the candidate endpoints below. The search API and authentication are not designed yet (see [Not covered yet](#not-covered-yet)).
+> **Status:** agreed for the endpoints below. Authentication is not designed yet (see [Not covered yet](#not-covered-yet)).
 > DB design: [db-design.md](db-design.md).
 > Machine-readable spec: [openapi.yaml](openapi.yaml) (OpenAPI 3.0).
 
@@ -24,6 +24,7 @@
 | GET | `/recruitcrm/v1/candidates/{id}` | Get one candidate |
 | PATCH | `/recruitcrm/v1/candidates/{id}` | Update one candidate (partial update) |
 | DELETE | `/recruitcrm/v1/candidates/{id}` | Delete one candidate |
+| GET | `/recruitcrm/v1/candidates/search` | Free-text search across candidate fields |
 | GET | `/recruitcrm/v1/skills` | List the system skills, to learn their ids |
 | POST | `/recruitcrm/v1/candidates/{id}/work_experience` | Add work experience entries (max 5 per request) |
 | GET | `/recruitcrm/v1/candidates/{id}/work_experience` | List a candidate's work experience |
@@ -601,6 +602,45 @@ Skills are a fixed, system-defined list. There is no API to create, rename or de
 
 A skill's `id` is a plain number, not a UUID. Skills are shared reference data with nothing private in them, so there is nothing to protect by hiding the internal id.
 
+## 9. Search candidates
+
+`GET /recruitcrm/v1/candidates/search`
+
+Finds candidates where the given text appears in any of the searched fields. A filter tests one named field; search looks across several at once.
+
+| Query parameter | Type | Default | Rules |
+|---|---|---|---|
+| `word` | string | — (required) | The text to search for, 2–100 chars after trimming. Missing returns `MANDATORY_NOT_FOUND`; too short or too long returns `INVALID_DATA` |
+| `filters` | string (JSON, URL-encoded) | — | Optional. The same [filter format](#filter-format) as the list API; a candidate must match both the search and the filter |
+| `page` | integer | 1 | ≥ 1 |
+| `per_page` | integer | 20 | 1–50 |
+
+**Searched fields:** `first_name`, `last_name`, `email`, `mobile_no`, `current_title`, `current_company`, `summary`, and skill names.
+
+**Matching rules**
+- The text may appear anywhere in a field, including inside a word: `ram` finds "Raman" and "Sriram".
+- Matching is case-insensitive.
+- `word` is split on spaces into terms. Every term must be found, but each can be in a different field: `priya java` finds a candidate named Priya who has the Java skill.
+- Skill names are matched against the system skill list, so `java` also finds candidates with the `javascript` skill.
+- Characters that have a special meaning in SQL patterns (`%`, `_`) are treated as plain text.
+
+**Example:** `GET /recruitcrm/v1/candidates/search?word=priya%20java&page=1&per_page=20`
+
+**Response: 200 OK**, in the same shape as the list API, sorted by `modified_time DESC`, then `id DESC`
+
+```json
+{
+  "candidates": [
+    { "id": "0193f2a4-7c1e-7b3a-9f2d-4e5a6b7c8d9e", "first_name": "Priya", "...": "same fields as Get one candidate" }
+  ],
+  "info": { "page": 1, "per_page": 20, "count": 1, "more_records": false }
+}
+```
+
+**204 No Content** when nothing matches.
+
+Search runs without a search index in this version, so it reads every candidate that passes the filter. See [scaling.md](../scaling.md) for the planned path.
+
 ---
 
 ## Errors
@@ -654,5 +694,4 @@ Every error uses the same shape. For record-level errors (create and update), it
 
 ## Not covered yet
 
-- **Search API** (free-text search across candidate fields): to be discussed. It depends on the FULLTEXT index decision.
 - Authentication, rate limits and request-size limits.

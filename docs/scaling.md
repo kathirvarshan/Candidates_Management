@@ -12,6 +12,18 @@ This document describes how the design evolves as users and records grow signifi
 
 Stage 3 is eventually consistent: a new candidate may take about a second to appear in search results. Reading a single candidate by id still goes to the DB.
 
+## Search
+
+Search runs today as `LIKE '%term%'` on each searched column, with no index, so it reads every candidate that passes the filter.
+
+| Step | Design | What it gives | Limits |
+|---|---|---|---|
+| 1 (now) | `LIKE` on each column | Matches text anywhere in a field; nothing to maintain | Full scan; no ranking |
+| 2 | An InnoDB `FULLTEXT` index on the searched text columns, queried with `MATCH … AGAINST` | Indexed word and prefix search inside MySQL, with relevance ranking; no new system to run | No matching inside a word; words under 3 characters and symbols (`C++`, `C#`) are not indexed by default; extra write cost |
+| 3 | A search-optimised engine such as Elasticsearch or OpenSearch (both built on Lucene) | An inverted index over every field, relevance ranking, typo tolerance, synonyms; filters and search combine freely | A second system to run; results are eventually consistent |
+
+In step 3, MySQL stays the source of truth. Changes reach the search engine through change data capture or an outbox table, and search and list reads move to it. This is the same engine as stage 3 of the skills path above.
+
 ## Filtering and listing
 
 - **Indexes follow measured query patterns, not individual fields.** A few composite indexes with shared prefixes are chosen from the slow query log and EXPLAIN; any other filters are checked on the rows the index returns.

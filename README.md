@@ -2,14 +2,14 @@
 
 A Java service for managing candidate information: create, view, update, delete, search, and filter candidates on multiple criteria. Data is persisted in MySQL.
 
-> **Status:** design phase. The DB design and the candidate API are agreed. The search API, the tech stack and the implementation come next. Sections marked _TBD_ will be filled in as the work progresses.
+> **Status:** design phase. The DB design and the API are agreed. The tech stack and the implementation come next. Sections marked _TBD_ will be filled in as the work progresses.
 
 ## Documentation
 
 | Document | What it covers |
 |---|---|
 | [Candidates: DB design](docs/candidates/db-design.md) | Table diagram, columns, indexes, sample candidate row, read and write paths |
-| [Candidates: API](docs/candidates/api.md) | Candidate, work experience and education endpoints; request and response models; filter format; pagination; errors |
+| [Candidates: API](docs/candidates/api.md) | Candidate, work experience, education, skills and search endpoints; request and response models; filter format; pagination; errors |
 | [Candidates: OpenAPI spec](docs/candidates/openapi.yaml) | Machine-readable API definition (OpenAPI 3.0) |
 | [Product decisions](docs/product-decisions.md) | What the product does and doesn't do, and why |
 | [Design decisions](docs/design-decisions.md) | Each technical decision with context, alternatives and tradeoffs |
