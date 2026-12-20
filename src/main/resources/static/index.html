@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Candidates</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Candidates</h1>
+  </header>
+
+  <main>
+    <form id="controls">
+      <div class="row">
+        <label class="grow">Search
+          <input id="word" type="search" placeholder="Name, email, title, company, summary or skill">
+        </label>
+      </div>
+
+      <div class="row">
+        <label>Skills (any of)
+          <select id="skills" multiple size="4"></select>
+        </label>
+        <label>City starts with
+          <input id="city" type="text" placeholder="e.g. Chennai">
+        </label>
+        <label>Status
+          <select id="status">
+            <option value="">Any</option>
+            <option>ACTIVE</option>
+            <option>PLACED</option>
+            <option>BLACKLISTED</option>
+          </select>
+        </label>
+        <label>Experience (years)
+          <span class="range">
+            <input id="expMin" type="number" min="0" placeholder="min">
+            <input id="expMax" type="number" min="0" placeholder="max">
+          </span>
+        </label>
+      </div>
+
+      <div class="row">
+        <button type="submit">Apply</button>
+        <button type="button" id="clear">Clear</button>
+        <span id="message" role="status"></span>
+      </div>
+    </form>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Current role</th>
+          <th>City</th>
+          <th>Skills</th>
+          <th>Experience</th>
+          <th>Status</th>
+          <th>Last modified</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+
+    <nav>
+      <button type="button" id="prev">Previous</button>
+      <span id="pageLabel"></span>
+      <button type="button" id="next">Next</button>
+    </nav>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

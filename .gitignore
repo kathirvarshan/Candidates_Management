@@ -24,3 +24,9 @@ logs/
 .env
 *.env
 application-local.*
+
+# Library jars (fetched locally; not committed) and build output
+lib/
+lib-test/
+config/application-local.properties
+out/

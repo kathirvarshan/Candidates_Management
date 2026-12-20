@@ -13,8 +13,9 @@ This repository is built **design first**. The product decisions, the database d
 | Database design | Done |
 | API design, with an OpenAPI 3.0 spec | Done, except authentication |
 | Scaling plan | Done |
-| Low-level design (classes, layers, request flow) | Next |
-| Implementation | Not started |
+| Low-level design (classes, layers, request flow) | Done |
+| Backend implementation | Done; every endpoint smoke-tested against MySQL 5.7.30 |
+| Maven build | Not started; the project currently builds against jars in `lib/` |
 | Automated tests | Not started |
 
 ## Where to start
@@ -75,15 +76,25 @@ The full process, including where I corrected the AI and where it corrected me, 
 | [Design decisions](docs/design-decisions.md) | Each technical decision with context, alternatives and tradeoffs |
 | [Scaling](docs/scaling.md) | How the design evolves for many more users and records |
 | [AI usage](docs/ai-usage.md) | How AI was used, how its output was checked, and where its advice was not followed |
-| [Request flow](docs/request-flow.md) | Outline only; written with the low-level design |
+| [Implementation plan](docs/implementation-plan.md) | The low-level design: stack, package layout, classes per layer, request flows, tests and build order |
+| [Request flow](docs/request-flow.md) | Outline only; the flows are in the implementation plan for now |
 | [Testing](docs/testing.md) | Outline only; written with the implementation |
 
 ## Tech stack
 
-- Java (version to be decided)
+- Java 17, Spring Boot 3.2 (Web, Validation, Data JPA), Liquibase; Maven build to be added
 - MySQL 5.7.30 (InnoDB, utf8mb4)
-- Framework, build tool and libraries: to be decided with the low-level design
+- JUnit 5, Mockito, MockMvc and Testcontainers for tests
 
 ## How to run
 
-There is nothing to run yet. Once the implementation exists, this section will cover the prerequisites, starting MySQL with docker-compose, the build, run and test commands, and sample requests.
+The Maven build is not added yet, so the project is compiled against library jars in `lib/`, which are not committed. Until the `pom.xml` is added, running it needs those jars in place.
+
+1. Create a MySQL 5.7 schema named `candidates_management` and a user with full rights on it.
+2. Put the password in `config/application-local.properties` as `spring.datasource.password=...`, or set the `DB_PASSWORD` environment variable. The user name defaults to `candidates_app` (`DB_USERNAME`), and the URL to a local MySQL on port 3306 (`DB_URL`).
+3. Build and run:
+   ```bash
+   ./scripts/build.sh
+   ./scripts/run.sh
+   ```
+4. The tables and the system skill list are created on first start. The API is served at `http://localhost:8080/recruitcrm/v1`, for example `GET /recruitcrm/v1/skills`.
