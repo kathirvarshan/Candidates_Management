@@ -1,0 +1,1119 @@
+openapi: 3.0.3
+info:
+  title: Recruit Candidates API
+  version: 1.0.0
+  description: |
+    Create, view, update, delete and filter candidates, and manage their work experience and education. The search API is not covered yet.
+servers:
+  - url: http://localhost:8080/recruitcrm/v1
+    description: Local
+# Authentication is not decided yet (see docs/candidates/api.md, "Not covered yet").
+security: []
+tags:
+  - name: Candidates
+    description: Candidate CRUD and filtering
+  - name: Work experience
+    description: A candidate's work experience entries
+  - name: Education details
+    description: A candidate's education entries
+  - name: Skills
+    description: The system-defined skill list
+
+paths:
+  /candidates:
+    post:
+      tags: [Candidates]
+      operationId: createCandidates
+      summary: Create one or more candidates (max 5 per request)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCandidatesRequest'
+      responses:
+        '201':
+          description: Every record was created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WriteResults'
+        '207':
+          description: Some records were created and some failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WriteResults'
+        '400':
+          description: Every record failed, or the request is malformed
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/WriteResults'
+                  - $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [Candidates]
+      operationId: listCandidates
+      summary: List candidates with filters and pagination
+      description: |
+        Sorted by modified_time DESC, then id DESC. Offset pagination; keyset pagination is the planned replacement.
+      parameters:
+        - name: filters
+          in: query
+          required: false
+          description: |
+            URL-encoded JSON `{"criteria": ...}`: a single condition or a group of conditions.
+            Max 10 conditions, 5 nesting levels, 4000 characters.
+            See docs/candidates/api.md#filter-format for fields and comparators.
+            CTC conditions compare stored values as-is; the server does no currency or duration conversion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Filters'
+              examples:
+                singleField:
+                  summary: Single field
+                  value:
+                    criteria:
+                      field:
+                        api_name: modified_time
+                      comparator: between
+                      value: ['2026-12-17T13:24:37+05:30', '2026-12-18T13:24:37+05:30']
+                multiField:
+                  summary: Multiple fields
+                  value:
+                    criteria:
+                      group:
+                        - field:
+                            api_name: skills
+                          comparator: equal
+                          value: 7
+                        - field:
+                            api_name: city
+                          comparator: in
+                          value: [Chennai, Bengaluru]
+                      group_operator: and
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: A page of candidates
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateListResponse'
+        '204':
+          description: No candidates exist, or none match the filter. No response body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /candidates/{id}:
+    parameters:
+      - $ref: '#/components/parameters/CandidateId'
+    get:
+      tags: [Candidates]
+      operationId: getCandidate
+      summary: Get one candidate
+      parameters:
+        - name: include_inner_details
+          in: query
+          required: false
+          description: |
+            Comma-separated inner details to include in the candidate object:
+            `$.work_experience`, `$.education_details`. Any other value returns INVALID_DATA.
+          schema:
+            type: string
+          example: $.work_experience,$.education_details
+      responses:
+        '200':
+          description: The candidate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateResponse'
+        '204':
+          description: No candidate has this id (including an id that is not a valid UUID). No response body.
+        '400':
+          description: An unsupported include_inner_details value (INVALID_DATA)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Candidates]
+      operationId: updateCandidate
+      summary: Update one candidate (partial update)
+      description: |
+        Only fields present in the body change. `version` is required for optimistic locking.
+        email, mobile_no and read-only fields are rejected with NOT_ALLOWED. `skills` carries only the changes: {id} associates a skill, {id, _delete: null} removes one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCandidateRequest'
+      responses:
+        '200':
+          description: The candidate was updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WriteResults'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Version conflict (CONFLICT)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Candidates]
+      operationId: deleteCandidate
+      summary: Delete one candidate, with their skills, work experience and education
+      responses:
+        '200':
+          description: The candidate was deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WriteResults'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /candidates/{id}/work_experience:
+    parameters:
+      - $ref: '#/components/parameters/CandidateId'
+    post:
+      tags: [Work experience]
+      operationId: addWorkExperience
+      summary: Add work experience entries (max 5 per request, max 50 per candidate)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [work_experience]
+              properties:
+                work_experience:
+                  type: array
+                  minItems: 1
+                  maxItems: 5
+                  items:
+                    $ref: '#/components/schemas/WorkExperienceCreate'
+      responses:
+        '201':
+          description: Every entry was added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkExperienceWriteResults'
+        '207':
+          description: Some entries were added and some failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkExperienceWriteResults'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [Work experience]
+      operationId: listWorkExperience
+      summary: List a candidate's work experience entries, newest start period first (no pagination)
+      responses:
+        '200':
+          description: All entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkExperienceListResponse'
+        '204':
+          description: The candidate has no entries, or the candidate doesn't exist. No response body.
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /candidates/{id}/work_experience/{entry_id}:
+    parameters:
+      - $ref: '#/components/parameters/CandidateId'
+      - $ref: '#/components/parameters/EntryId'
+    get:
+      tags: [Work experience]
+      operationId: getWorkExperienceEntry
+      summary: Get one work experience entry
+      responses:
+        '200':
+          description: The entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkExperienceListResponse'
+        '204':
+          description: The entry or the candidate doesn't exist. No response body.
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Work experience]
+      operationId: updateWorkExperienceEntry
+      summary: Update one work experience entry (partial update, no version)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [work_experience]
+              properties:
+                work_experience:
+                  type: array
+                  minItems: 1
+                  maxItems: 1
+                  items:
+                    $ref: '#/components/schemas/WorkExperienceFields'
+      responses:
+        '200':
+          description: The entry was updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkExperienceWriteResults'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Work experience]
+      operationId: deleteWorkExperienceEntry
+      summary: Delete one work experience entry
+      responses:
+        '200':
+          description: The entry was deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkExperienceWriteResults'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /candidates/{id}/education_details:
+    parameters:
+      - $ref: '#/components/parameters/CandidateId'
+    post:
+      tags: [Education details]
+      operationId: addEducationDetails
+      summary: Add education entries (max 5 per request, max 50 per candidate)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [education_details]
+              properties:
+                education_details:
+                  type: array
+                  minItems: 1
+                  maxItems: 5
+                  items:
+                    $ref: '#/components/schemas/EducationCreate'
+      responses:
+        '201':
+          description: Every entry was added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EducationWriteResults'
+        '207':
+          description: Some entries were added and some failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EducationWriteResults'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [Education details]
+      operationId: listEducationDetails
+      summary: List a candidate's education entries, newest start period first (no pagination)
+      responses:
+        '200':
+          description: All entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EducationListResponse'
+        '204':
+          description: The candidate has no entries, or the candidate doesn't exist. No response body.
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /candidates/{id}/education_details/{entry_id}:
+    parameters:
+      - $ref: '#/components/parameters/CandidateId'
+      - $ref: '#/components/parameters/EntryId'
+    get:
+      tags: [Education details]
+      operationId: getEducationDetailsEntry
+      summary: Get one education entry
+      responses:
+        '200':
+          description: The entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EducationListResponse'
+        '204':
+          description: The entry or the candidate doesn't exist. No response body.
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Education details]
+      operationId: updateEducationDetailsEntry
+      summary: Update one education entry (partial update, no version)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [education_details]
+              properties:
+                education_details:
+                  type: array
+                  minItems: 1
+                  maxItems: 1
+                  items:
+                    $ref: '#/components/schemas/EducationFields'
+      responses:
+        '200':
+          description: The entry was updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EducationWriteResults'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Education details]
+      operationId: deleteEducationDetailsEntry
+      summary: Delete one education entry
+      responses:
+        '200':
+          description: The entry was deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EducationWriteResults'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /skills:
+    get:
+      tags: [Skills]
+      operationId: listSkills
+      summary: List the system skills, sorted by name
+      description: Skills are a fixed, system-defined list. Clients read it to learn skill ids.
+      parameters:
+        - name: name
+          in: query
+          required: false
+          description: Only skills whose name starts with this text (case-insensitive)
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 50
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: A page of skills
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillListResponse'
+        '204':
+          description: No skill matches. No response body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  parameters:
+    EntryId:
+      name: entry_id
+      in: path
+      required: true
+      description: The entry's public UUID
+      schema:
+        type: string
+        format: uuid
+    CandidateId:
+      name: id
+      in: path
+      required: true
+      description: The candidate's public UUID
+      schema:
+        type: string
+        format: uuid
+      example: 0193f2a4-7c1e-7b3a-9f2d-4e5a6b7c8d9e
+
+  schemas:
+    CurrencyCode:
+      type: string
+      pattern: '^[A-Z]{3}$'
+      description: ISO-4217 currency code
+      example: INR
+
+    Ctc:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Whole currency units
+          example: 1800000
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        duration:
+          type: string
+          enum: [day, month, year]
+          default: year
+
+    Filters:
+      type: object
+      required: [criteria]
+      properties:
+        criteria:
+          $ref: '#/components/schemas/Criteria'
+
+    Criteria:
+      description: A single condition, or a group of conditions and nested groups
+      oneOf:
+        - $ref: '#/components/schemas/FilterCondition'
+        - $ref: '#/components/schemas/FilterGroup'
+
+    FilterCondition:
+      type: object
+      required: [field, comparator, value]
+      additionalProperties: false
+      properties:
+        field:
+          type: object
+          required: [api_name]
+          properties:
+            api_name:
+              type: string
+              enum:
+                - first_name
+                - last_name
+                - email
+                - city
+                - country
+                - status
+                - current_title
+                - current_company
+                - skills
+                - total_experience_months
+                - notice_period_days
+                - current_ctc_amount
+                - current_ctc_currency
+                - current_ctc_duration
+                - expected_ctc_amount
+                - expected_ctc_currency
+                - expected_ctc_duration
+                - created_time
+                - modified_time
+        comparator:
+          type: string
+          description: Allowed comparators depend on the field (see docs/candidates/api.md)
+          enum:
+            - equal
+            - not_equal
+            - in
+            - starts_with
+            - greater_than
+            - greater_equal
+            - less_than
+            - less_equal
+            - between
+        value:
+          description: >-
+            Shape is fixed by the comparator: an array of 1-50 values for `in`, an array of exactly 2 for `between`,
+            a single value for every other comparator. A mismatch returns INVALID_QUERY.
+          oneOf:
+            - type: string
+            - type: number
+            - type: array
+              minItems: 1
+              maxItems: 50
+              items:
+                oneOf:
+                  - type: string
+                  - type: number
+
+    FilterGroup:
+      type: object
+      required: [group, group_operator]
+      additionalProperties: false
+      properties:
+        group:
+          type: array
+          minItems: 2
+          items:
+            $ref: '#/components/schemas/Criteria'
+        group_operator:
+          type: string
+          enum: [and, or]
+
+    Skill:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 7
+        name:
+          type: string
+          example: java
+
+    SkillRef:
+      type: object
+      required: [id]
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 7
+
+    SkillChange:
+      type: object
+      required: [id]
+      additionalProperties: false
+      description: '{id} associates the skill; {id, _delete: null} removes it'
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 45
+        _delete:
+          type: string
+          nullable: true
+          description: Send as null to remove the skill from the candidate
+
+    SkillListResponse:
+      type: object
+      properties:
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/Skill'
+        info:
+          $ref: '#/components/schemas/PageInfo'
+
+    CandidateStatus:
+      type: string
+      enum: [ACTIVE, PLACED, BLACKLISTED]
+
+    CandidateEditableFields:
+      type: object
+      description: Fields that can be set on create and changed on update
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: "^[\\p{L}][\\p{L} .'-]*$"
+          example: Priya
+        last_name:
+          type: string
+          maxLength: 100
+          pattern: "^[\\p{L}][\\p{L} .'-]*$"
+          example: Raman
+        photo:
+          type: string
+          maxLength: 512
+          description: S3 object key under the configured bucket and prefix
+          example: candidates/uploads/a81f.jpg
+        address:
+          type: string
+          maxLength: 250
+        city:
+          type: string
+          maxLength: 100
+          example: Chennai
+        country:
+          type: string
+          pattern: '^[A-Z]{2}$'
+          description: ISO-3166 alpha-2
+          example: IN
+        summary:
+          type: string
+          maxLength: 2500
+        current_title:
+          type: string
+          maxLength: 256
+        current_company:
+          type: string
+          maxLength: 256
+        total_experience_months:
+          type: integer
+          minimum: 0
+          example: 62
+        notice_period_days:
+          type: integer
+          minimum: 0
+          example: 60
+        status:
+          $ref: '#/components/schemas/CandidateStatus'
+        current_ctc:
+          $ref: '#/components/schemas/Ctc'
+        expected_ctc:
+          $ref: '#/components/schemas/Ctc'
+        linkedin_url:
+          type: string
+          maxLength: 250
+          description: Must start with https://www.linkedin.com/
+          pattern: '^https://www\.linkedin\.com/.*$'
+          example: https://www.linkedin.com/in/priya-raman-example
+
+    CandidateCreate:
+      allOf:
+        - $ref: '#/components/schemas/CandidateEditableFields'
+        - type: object
+          required: [first_name, email]
+          properties:
+            email:
+              type: string
+              format: email
+              maxLength: 254
+              example: priya.raman@example.com
+            mobile_no:
+              type: string
+              maxLength: 20
+              description: E.164; spaces and dashes are stripped
+              example: '+919800000001'
+            skills:
+              type: array
+              maxItems: 15
+              description: Ids of system skills (see GET /skills)
+              items:
+                $ref: '#/components/schemas/SkillRef'
+
+    CandidateUpdate:
+      allOf:
+        - $ref: '#/components/schemas/CandidateEditableFields'
+        - type: object
+          required: [version]
+          properties:
+            version:
+              type: integer
+              description: The version last read; a mismatch returns 409 CONFLICT
+              example: 3
+            skills:
+              type: array
+              description: >-
+                Only the changes. Skills already associated don't need to be sent.
+                The candidate may have at most 15 skills after the change.
+              items:
+                $ref: '#/components/schemas/SkillChange'
+
+    Candidate:
+      allOf:
+        - $ref: '#/components/schemas/CandidateEditableFields'
+        - type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: 0193f2a4-7c1e-7b3a-9f2d-4e5a6b7c8d9e
+            email:
+              type: string
+              format: email
+            mobile_no:
+              type: string
+            skills:
+              type: array
+              items:
+                $ref: '#/components/schemas/Skill'
+            created_time:
+              type: string
+              format: date-time
+              description: ISO 8601 with offset, in the data centre's time zone
+              example: '2026-12-17T13:24:37+05:30'
+            modified_time:
+              type: string
+              format: date-time
+              description: ISO 8601 with offset, in the data centre's time zone
+              example: '2026-12-18T13:24:37+05:30'
+            version:
+              type: integer
+              example: 3
+            work_experience:
+              type: array
+              description: Present only when requested through include_inner_details
+              items:
+                $ref: '#/components/schemas/WorkExperience'
+            education_details:
+              type: array
+              description: Present only when requested through include_inner_details
+              items:
+                $ref: '#/components/schemas/Education'
+
+    Period:
+      type: object
+      required: [month, year]
+      description: A month and a year, e.g. June 2021
+      properties:
+        month:
+          type: integer
+          minimum: 1
+          maximum: 12
+          example: 6
+        year:
+          type: integer
+          minimum: 1900
+          example: 2021
+
+    EntryStatus:
+      type: string
+      enum: [ON_GOING, COMPLETED]
+      description: Must agree with end_period
+
+    EntryReadOnly:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        created_time:
+          type: string
+          format: date-time
+        modified_time:
+          type: string
+          format: date-time
+
+    WorkExperienceFields:
+      type: object
+      properties:
+        company_name:
+          type: string
+          maxLength: 256
+          example: Example Tech
+        job_title:
+          type: string
+          maxLength: 256
+          example: Senior Software Engineer
+        location:
+          type: string
+          maxLength: 256
+        job_type:
+          type: string
+          enum: [onsite, remote, hybrid]
+        work_summary:
+          type: string
+          maxLength: 2500
+        start_period:
+          $ref: '#/components/schemas/Period'
+        end_period:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Period'
+          nullable: true
+          description: Required when the status is COMPLETED; not allowed when it is ON_GOING
+        work_status:
+          $ref: '#/components/schemas/EntryStatus'
+
+    WorkExperienceCreate:
+      allOf:
+        - $ref: '#/components/schemas/WorkExperienceFields'
+        - type: object
+          required: [company_name, job_title, start_period, work_status]
+
+    WorkExperience:
+      allOf:
+        - $ref: '#/components/schemas/WorkExperienceFields'
+        - $ref: '#/components/schemas/EntryReadOnly'
+
+    WorkExperienceListResponse:
+      type: object
+      properties:
+        work_experience:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkExperience'
+
+    WorkExperienceWriteResults:
+      type: object
+      properties:
+        work_experience:
+          type: array
+          description: One result per input entry, in the same order. details carries id, modified_time and candidate_version.
+          items:
+            $ref: '#/components/schemas/WriteResult'
+
+    EducationFields:
+      type: object
+      properties:
+        institute_name:
+          type: string
+          maxLength: 256
+          example: Example Institute of Technology
+        department:
+          type: string
+          maxLength: 256
+        degree:
+          type: string
+          maxLength: 256
+          example: B.E.
+        degree_type:
+          type: string
+          enum: [diploma, bachelor, master, doctorate]
+        start_period:
+          $ref: '#/components/schemas/Period'
+        end_period:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Period'
+          nullable: true
+          description: Required when the status is COMPLETED; not allowed when it is ON_GOING
+        education_status:
+          $ref: '#/components/schemas/EntryStatus'
+
+    EducationCreate:
+      allOf:
+        - $ref: '#/components/schemas/EducationFields'
+        - type: object
+          required: [institute_name, degree, start_period, education_status]
+
+    Education:
+      allOf:
+        - $ref: '#/components/schemas/EducationFields'
+        - $ref: '#/components/schemas/EntryReadOnly'
+
+    EducationListResponse:
+      type: object
+      properties:
+        education_details:
+          type: array
+          items:
+            $ref: '#/components/schemas/Education'
+
+    EducationWriteResults:
+      type: object
+      properties:
+        education_details:
+          type: array
+          description: One result per input entry, in the same order. details carries id, modified_time and candidate_version.
+          items:
+            $ref: '#/components/schemas/WriteResult'
+
+    CreateCandidatesRequest:
+      type: object
+      required: [candidates]
+      properties:
+        candidates:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/CandidateCreate'
+
+    UpdateCandidateRequest:
+      type: object
+      required: [candidates]
+      properties:
+        candidates:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            $ref: '#/components/schemas/CandidateUpdate'
+
+    CandidateResponse:
+      type: object
+      properties:
+        candidates:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            $ref: '#/components/schemas/Candidate'
+
+    PageInfo:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        per_page:
+          type: integer
+          example: 20
+        count:
+          type: integer
+          description: Number of records in this page
+          example: 1
+        more_records:
+          type: boolean
+          example: false
+
+    CandidateListResponse:
+      type: object
+      properties:
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/Candidate'
+        info:
+          $ref: '#/components/schemas/PageInfo'
+
+    WriteResult:
+      type: object
+      required: [code, status, message]
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+          description: SUCCESS, or one of the error codes
+        details:
+          type: object
+          additionalProperties: true
+          example:
+            id: 0193f2a4-7c1e-7b3a-9f2d-4e5a6b7c8d9e
+            modified_time: '2026-12-17T13:24:37+05:30'
+        message:
+          type: string
+          example: candidate created
+        status:
+          type: string
+          enum: [success, error]
+
+    WriteResults:
+      type: object
+      properties:
+        candidates:
+          type: array
+          description: One result per input record, in the same order
+          items:
+            $ref: '#/components/schemas/WriteResult'
+
+    Error:
+      type: object
+      required: [code, message, status]
+      properties:
+        code:
+          type: string
+          enum:
+            - INVALID_DATA
+            - MANDATORY_NOT_FOUND
+            - NOT_ALLOWED
+            - DUPLICATE_DATA
+            - CONFLICT
+            - INVALID_QUERY
+            - LIMIT_EXCEEDED
+            - INVALID_REQUEST
+            - INTERNAL_ERROR
+        details:
+          type: object
+          additionalProperties: true
+          example:
+            api_name: linkedin_url
+            expected: a URL starting with https://www.linkedin.com/
+        message:
+          type: string
+          example: invalid data
+        status:
+          type: string
+          enum: [error]
+
+  responses:
+    BadRequest:
+      description: Validation or query error (INVALID_DATA, MANDATORY_NOT_FOUND, NOT_ALLOWED, INVALID_QUERY, LIMIT_EXCEEDED, INVALID_REQUEST)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Writes only. No candidate or entry with this id (INVALID_DATA, api_name id)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: INVALID_DATA
+            details:
+              api_name: id
+            message: candidate not found
+            status: error
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: INTERNAL_ERROR
+            details:
+              request_id: 7f3c2a9e
+            message: internal error
+            status: error
