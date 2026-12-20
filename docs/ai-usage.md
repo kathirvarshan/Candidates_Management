@@ -26,15 +26,15 @@ flowchart TD
 | 2 | Design V1: the API flow, the DB design and the query access pattern, with tradeoffs | Me | — | Done |
 | 3 | Discuss V1 with AI, table by table and API by API, in plan mode so no code is written | Me + AI | Claude Code, Fable 5.2 | Done |
 | 4 | Generate V2 of the design from that discussion (the docs in this repository) | AI, decisions by me | Claude Code, Fable 5.2 | Done |
-| 5 | Discuss V2 with AI in a new session, so the review isn't anchored on the first discussion | Me + AI | Claude Code | Planned |
-| 6 | Generate V3 | AI, decisions by me | Claude Code | Planned |
-| 7 | Design the low-level design (LLD): classes, layers, request flow | Me | — | Planned |
-| 8 | Review the LLD with AI | Me + AI | Claude Code, Fable 5.2 | Planned |
-| 9 | Generate the complete implementation plan from the finished design | AI, approved by me | Claude Code | Planned |
-| 10 | Write the implementation from the plan | AI, reviewed by me | Claude Code, Opus 5.5 | Planned |
-| 11 | API testing and UI testing | Me + AI | Playwright | Planned |
-| 12 | Code review, manually and by a new AI agent in parallel. The agent has not seen the implementation session | Me + AI | Claude Code | Planned |
-| 13 | Final submission | Me | — | Planned |
+| 5 | Discuss V2 with AI in a new session, so the review isn't anchored on the first discussion | Me + AI | Claude Code | Done |
+| 6 | Generate V3 | AI, decisions by me | Claude Code | Done |
+| 7 | Design the low-level design (LLD): classes, layers, request flow | Me | — | Done |
+| 8 | Review the LLD with AI | Me + AI | Claude Code, Fable 5.2 | Done |
+| 9 | Generate the complete implementation plan from the finished design | AI, approved by me | Claude Code | Done |
+| 10 | Write the implementation from the plan | AI, reviewed by me | Claude Code, Opus 5.5 | Done: backend development completed |
+| 11 | API testing and UI testing | Me + AI | Playwright | In progress |
+| 12 | Code review, manually and by a new AI agent in parallel. The agent has not seen the implementation session | Me + AI | Claude Code | In progress |
+| 13 | Submission | Me | — | Submitted with backend development completed; testing and code review continue |
 
 **Why this order**
 - **Design before AI.** V1 was mine, so the AI reviewed a design instead of producing one, and every change from V1 has a recorded reason (see the tables below).
@@ -45,7 +45,8 @@ flowchart TD
 
 - I challenged every recommendation with my own use case (read-heavy workload, a skills filter that narrows results a lot, a local currency per data centre).
 - I asked for the underlying mechanism (index nested-loop joins, InnoDB foreign-key indexes, MySQL row-size limits) rather than accepting conclusions as given.
-- _TBD:_ EXPLAIN plans on seeded data, and automated tests.
+- I ran every endpoint against a real MySQL 5.7 database, including the error cases, and checked the stored rows directly.
+- In progress: automated tests, and a code review by a separate AI agent that has not seen the implementation session.
 
 ## Where I did not follow the AI's recommendation
 

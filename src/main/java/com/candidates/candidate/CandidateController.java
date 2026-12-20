@@ -22,38 +22,55 @@ import com.candidates.common.api.Paging;
 import com.candidates.common.api.Responses;
 import com.candidates.common.config.AppProperties;
 import com.candidates.common.error.ApiException;
+import com.candidates.education.EducationService;
+import com.candidates.education.EducationWriter;
+import com.candidates.education.dto.EducationListBody;
+import com.candidates.workexperience.WorkExperienceService;
+import com.candidates.workexperience.WorkExperienceWriter;
+import com.candidates.workexperience.dto.WorkExperienceListBody;
 import com.fasterxml.jackson.databind.JsonNode;
 
 /**
- * The candidate endpoints. The controller only reads the request, calls one service method
- * and chooses the HTTP status. Path ids are read as text, so a malformed id is treated as
- * "no such candidate" instead of failing in the framework.
+ * The candidate endpoints, including a candidate's work experience and education entries.
+ *
+ * The controller only reads the request, calls one service method and chooses the HTTP status.
+ * Each kind of data has its own service, so this class stays a thin routing layer.
+ * Path ids are read as text, so a malformed id is treated as "not found" instead of failing
+ * in the framework.
  */
 @RestController
 @RequestMapping("/candidates")
 public class CandidateController {
 
     private static final String KEY = "candidates";
+    private static final String WORK_KEY = "work_experience";
+    private static final String EDUCATION_KEY = "education_details";
 
     private final CandidateService service;
+    private final WorkExperienceService workExperienceService;
+    private final WorkExperienceWriter workExperienceWriter;
+    private final EducationService educationService;
+    private final EducationWriter educationWriter;
     private final AppProperties properties;
 
-    public CandidateController(CandidateService service, AppProperties properties) {
+    public CandidateController(CandidateService service, WorkExperienceService workExperienceService,
+                               WorkExperienceWriter workExperienceWriter, EducationService educationService,
+                               EducationWriter educationWriter, AppProperties properties) {
         this.service = service;
+        this.workExperienceService = workExperienceService;
+        this.workExperienceWriter = workExperienceWriter;
+        this.educationService = educationService;
+        this.educationWriter = educationWriter;
         this.properties = properties;
     }
+
+    // ---- Candidates
 
     /** The body is not annotated with @Valid: each record is validated separately by the service. */
     @PostMapping
     public ResponseEntity<Object> create(@RequestBody CandidateListBody body) {
         List<CandidateRequest> requests = body.candidates();
-        if (requests == null || requests.isEmpty() || requests.contains(null)) {
-            throw ApiException.invalidRequest("\"" + KEY + "\" must be a non-empty array of objects");
-        }
-        int max = properties.limits().maxCandidatesPerCreate();
-        if (requests.size() > max) {
-            throw ApiException.limitExceeded("records in one request", max);
-        }
+        requireRecords(requests, KEY, properties.limits().maxCandidatesPerCreate());
         return Responses.created(KEY, service.createAll(requests));
     }
 
@@ -92,5 +109,82 @@ public class CandidateController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Object> delete(@PathVariable String id) {
         return Responses.written(KEY, service.delete(id));
+    }
+
+    // ---- Work experience of one candidate
+
+    @PostMapping("/{id}/work_experience")
+    public ResponseEntity<Object> addWorkExperience(@PathVariable String id,
+                                                    @RequestBody WorkExperienceListBody body) {
+        requireRecords(body.workExperience(), WORK_KEY, properties.limits().maxEntriesPerCreate());
+        return Responses.created(WORK_KEY, workExperienceService.addAll(id, body.workExperience()));
+    }
+
+    @GetMapping("/{id}/work_experience")
+    public ResponseEntity<Object> listWorkExperience(@PathVariable String id) {
+        return Responses.listOrNoContent(WORK_KEY, workExperienceService.list(id));
+    }
+
+    @GetMapping("/{id}/work_experience/{entryId}")
+    public ResponseEntity<Object> getWorkExperience(@PathVariable String id, @PathVariable String entryId) {
+        return workExperienceService.get(id, entryId)
+                .map(entry -> ResponseEntity.ok((Object) Responses.body(WORK_KEY, List.of(entry))))
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PatchMapping("/{id}/work_experience/{entryId}")
+    public ResponseEntity<Object> updateWorkExperience(@PathVariable String id, @PathVariable String entryId,
+                                                       @RequestBody JsonNode body) {
+        return Responses.written(WORK_KEY,
+                workExperienceWriter.update(id, entryId, JsonRecords.singleRecord(body, WORK_KEY)));
+    }
+
+    @DeleteMapping("/{id}/work_experience/{entryId}")
+    public ResponseEntity<Object> deleteWorkExperience(@PathVariable String id, @PathVariable String entryId) {
+        return Responses.written(WORK_KEY, workExperienceWriter.delete(id, entryId));
+    }
+
+    // ---- Education details of one candidate
+
+    @PostMapping("/{id}/education_details")
+    public ResponseEntity<Object> addEducation(@PathVariable String id, @RequestBody EducationListBody body) {
+        requireRecords(body.educationDetails(), EDUCATION_KEY, properties.limits().maxEntriesPerCreate());
+        return Responses.created(EDUCATION_KEY, educationService.addAll(id, body.educationDetails()));
+    }
+
+    @GetMapping("/{id}/education_details")
+    public ResponseEntity<Object> listEducation(@PathVariable String id) {
+        return Responses.listOrNoContent(EDUCATION_KEY, educationService.list(id));
+    }
+
+    @GetMapping("/{id}/education_details/{entryId}")
+    public ResponseEntity<Object> getEducation(@PathVariable String id, @PathVariable String entryId) {
+        return educationService.get(id, entryId)
+                .map(entry -> ResponseEntity.ok((Object) Responses.body(EDUCATION_KEY, List.of(entry))))
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PatchMapping("/{id}/education_details/{entryId}")
+    public ResponseEntity<Object> updateEducation(@PathVariable String id, @PathVariable String entryId,
+                                                  @RequestBody JsonNode body) {
+        return Responses.written(EDUCATION_KEY,
+                educationWriter.update(id, entryId, JsonRecords.singleRecord(body, EDUCATION_KEY)));
+    }
+
+    @DeleteMapping("/{id}/education_details/{entryId}")
+    public ResponseEntity<Object> deleteEducation(@PathVariable String id, @PathVariable String entryId) {
+        return Responses.written(EDUCATION_KEY, educationWriter.delete(id, entryId));
+    }
+
+    // ---- Shared request checks
+
+    /** A create body must hold a non-empty array of objects, within the per-request limit. */
+    private static void requireRecords(List<?> records, String key, int max) {
+        if (records == null || records.isEmpty() || records.contains(null)) {
+            throw ApiException.invalidRequest("\"" + key + "\" must be a non-empty array of objects");
+        }
+        if (records.size() > max) {
+            throw ApiException.limitExceeded("records in one request", max);
+        }
     }
 }

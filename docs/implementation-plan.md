@@ -2,7 +2,7 @@
 
 This document turns the agreed design into a build plan: the stack, the package layout, the classes in each layer, how each kind of request flows through them, and the order of work. The behaviour it implements is defined in the [API doc](candidates/api.md), the [DB design](candidates/db-design.md) and the [design decisions](design-decisions.md); where this plan and those documents disagree, those documents win.
 
-> **Status:** the backend is implemented as described here and has been smoke-tested end to end against MySQL 5.7.30. Automated tests and the Maven build are not written yet.
+> **Status:** backend development is completed as described here, and every endpoint runs against MySQL 5.7.30. Testing and code review are in progress. The Maven build is not added yet.
 
 ## 1. Stack
 
@@ -39,7 +39,7 @@ com.candidates
 │   ├── id            UuidV7Generator
 │   └── logging       RequestLoggingFilter
 ├── candidate
-│   ├── CandidateController
+│   ├── CandidateController        candidates, search, and each candidate's work experience and education
 │   ├── CandidateService, CandidateWriter
 │   ├── CandidateRepository, CandidateQueryRepository
 │   ├── CandidateEntity, SkillIdListConverter
@@ -53,7 +53,7 @@ com.candidates
 │   ├── CandidateSkillRepository, CandidateSkillEntity, CandidateSkillService
 │   └── dto           SkillResponse
 ├── workexperience
-│   ├── WorkExperienceController, WorkExperienceService, WorkExperienceWriter
+│   ├── WorkExperienceService, WorkExperienceWriter   (endpoints are in CandidateController)
 │   ├── WorkExperienceRepository, WorkExperienceEntity
 │   └── dto           WorkExperienceRequest, WorkExperienceListBody, WorkExperienceResponse
 ├── education         (same shape as workexperience)
@@ -68,7 +68,7 @@ com.candidates
 | Service | Validation, business rules, transactions, mapping between API and DB classes | HTTP details |
 | Repository | Database access only | Business rules |
 
-- **Four controllers:** candidates (including search), work experience, education, skills.
+- **Two controllers.** `SkillController` serves the skill list. `CandidateController` serves candidates, search, and each candidate's work experience and education, since all of them live under `/candidates`. It holds 16 endpoints but stays a thin routing layer: work experience and education each have their own service, writer and repository, so the logic is not mixed.
 - **API classes and DB classes are separate.** Request and response classes are Java records under `dto`. Entities are plain classes under each feature. A hand-written mapper per feature converts between them, so the mapping is easy to read and to explain.
 - **Transactions** are declared on service methods with `@Transactional`.
 

@@ -4,6 +4,8 @@ A Java service for managing candidate information: create, view, update, delete,
 
 This repository is built **design first**. The product decisions, the database design, the API contract and the scaling path were worked out, reviewed and written down before any code. The implementation follows from them.
 
+**Current state:** backend development is completed. Testing and code review are in progress.
+
 ## Status
 
 | Stage | State |
@@ -14,9 +16,11 @@ This repository is built **design first**. The product decisions, the database d
 | API design, with an OpenAPI 3.0 spec | Done, except authentication |
 | Scaling plan | Done |
 | Low-level design (classes, layers, request flow) | Done |
-| Backend implementation | Done; every endpoint smoke-tested against MySQL 5.7.30 |
+| Backend development | **Completed**; every endpoint runs against MySQL 5.7.30 |
+| UI | Completed: a plain JavaScript page for listing, searching and filtering |
+| Testing | **In progress**: manual API and UI testing; automated tests are being added |
+| Code review | **In progress**: manual review, and a review by a separate AI agent |
 | Maven build | Not started; the project currently builds against jars in `lib/` |
-| Automated tests | Not started |
 
 ## Where to start
 
@@ -77,8 +81,8 @@ The full process, including where I corrected the AI and where it corrected me, 
 | [Scaling](docs/scaling.md) | How the design evolves for many more users and records |
 | [AI usage](docs/ai-usage.md) | How AI was used, how its output was checked, and where its advice was not followed |
 | [Implementation plan](docs/implementation-plan.md) | The low-level design: stack, package layout, classes per layer, request flows, tests and build order |
-| [Request flow](docs/request-flow.md) | Outline only; the flows are in the implementation plan for now |
-| [Testing](docs/testing.md) | Outline only; written with the implementation |
+| [Request flow](docs/request-flow.md) | Points to the request flows in the implementation plan |
+| [Testing](docs/testing.md) | The test approach; testing is in progress |
 
 ## Tech stack
 

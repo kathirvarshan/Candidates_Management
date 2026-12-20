@@ -1,14 +1,15 @@
 # Request Flow
 
-> **Status:** _TBD_. This will be written once the API and stack are decided.
+> **Status:** backend development is completed. The request flows are documented in section 7 of the [implementation plan](implementation-plan.md), next to the classes that implement them.
 
-Topics to cover:
+That section covers, step by step:
 
-- Layers: controller → service → repository, and the responsibilities of each
-- Request lifecycle for create, update, delete, get and list
-- Validation: field rules, cross-field rules (dates, status), URL validation
-- Criteria compiler: criteria → bound-parameter SQL, field allow-list
-- Transactions (the skills write path) and optimistic locking
-- Error handling: exception → error code → HTTP status
-- Logging: request id, structured logs, masking personal data
-- Skills cache (read-through)
+- Create candidates, with one transaction and one result per record
+- Get one candidate, with optional inner details
+- List and filter
+- Search
+- Update a candidate, including the version check and the skill changes
+- Work experience and education
+- Skills
+
+The layers and their responsibilities are in section 3 of the same document, validation in section 5 and error handling in section 6.
